@@ -1,13 +1,16 @@
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "regtypes.h"
 
+typedef struct Hive {
+    uint8_t *data;
+    size_t size;
+} Hive;
 
-
-
-
-char *read_file(const char *filename) {
+Hive *read_hive(const char *filename) {
     FILE *fstream = fopen(filename, "rb");
-
+    
     if (fstream == NULL) {
 	perror("Unable to open file");
 	return NULL;
@@ -25,17 +28,30 @@ char *read_file(const char *filename) {
     }
     rewind(fstream);
     
-    char *file_contents = malloc(sizeof(char) * (file_size+1));
+    uint8_t *file_contents = malloc(sizeof(char) * (file_size+1));
 
     size_t size_read = fread(file_contents, 1, file_size, fstream);
-    if (ferror(fstream) != 0) {
+    if ((ferror(fstream) != 0) || (size_read != file_size)) {
 	fputs("Error reading from file", stderr);
     }
 
-    file_contents[file_size] = '\0';
     fclose(fstream);
+    
+    Hive *hive = malloc(sizeof(Hive));
+    hive->data = file_contents;
+    hive->size = file_size;
+    return hive;
+}
 
-    return file_contents;
+
+int parse_hive(Hive *hive) {
+    if (hive->size < sizeof(BaseBlock)) {
+	printf("Error reading file: not enough data");
+	return 0;
+    }
+    BaseBlock *base_header = (BaseBlock *)hive->data;
+    printf("FileType: %.4s\n", base_header->signature);
+    return 1;
 }
 
 int main(int argc, char * argv[]) {
@@ -44,12 +60,11 @@ int main(int argc, char * argv[]) {
     }
     
     
-    char *file_contents = read_file(argv[1]);
-    if (file_contents == NULL) {
+    Hive *hive = read_hive(argv[1]);
+    if (hive == NULL) {
 	return EXIT_FAILURE;
     }
-    fwrite(file_contents, 1, 8, stdout);
-
+    parse_hive(hive);
 
     return 0;
 
