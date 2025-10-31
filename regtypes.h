@@ -1,9 +1,7 @@
-
 #pragma once
 
 #include <stdint.h>
 
-static_assert(true);
 #pragma pack(push, 1)
 
 typedef struct BaseBlock {
@@ -18,7 +16,7 @@ typedef struct BaseBlock {
     uint32_t root_cell_offset;
     uint32_t hbins_data_size;
     uint32_t clustering_factor;
-    char file_name[64];
+    uint16_t file_name[32];
     uint8_t reserved_one[396];
     uint32_t checksum;
     uint8_t reserved_two[3576];
@@ -129,6 +127,8 @@ typedef struct BigData {
     uint16_t num_segments;
     uint32_t segment_list_offset;
 } BigData;
+
+
 
 
 

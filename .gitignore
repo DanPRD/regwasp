@@ -1,4 +1,7 @@
 regwasp
 notes/
 hives/
-
+.clangd
+compile*
+.cache
+.cache/*

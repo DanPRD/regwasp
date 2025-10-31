@@ -1,7 +1,9 @@
+#include <string.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "regtypes.h"
+#include "utility.h"
 
 typedef struct Hive {
     uint8_t *data;
@@ -33,9 +35,17 @@ Hive *read_hive(const char *filename) {
     size_t size_read = fread(file_contents, 1, file_size, fstream);
     if ((ferror(fstream) != 0) || (size_read != file_size)) {
 	fputs("Error reading from file", stderr);
+	free(file_contents);
+	return NULL;
     }
 
     fclose(fstream);
+
+    if (memcmp(file_contents, "regf", 4) != 0) {
+	printf("Error: file is not a registry hive");
+	free(file_contents);
+	return NULL;
+    }
     
     Hive *hive = malloc(sizeof(Hive));
     hive->data = file_contents;
@@ -51,6 +61,9 @@ int parse_hive(Hive *hive) {
     }
     BaseBlock *base_header = (BaseBlock *)hive->data;
     printf("FileType: %.4s\n", base_header->signature);
+    char *name = utf16le_decode(base_header->file_name, 32);
+    printf("FileName: %s\n", name);
+    free(name);
     return 1;
 }
 
