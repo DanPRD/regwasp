@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <wchar.h>
 #include "regtypes.h"
 #include "utility.h"
 
@@ -10,15 +11,9 @@ typedef struct Hive {
     size_t size;
 } Hive;
 
-#define HBINS_OFFSET 4096
-#define KEY_NODE "nk"
-#define INDEX_LEAF "li"
-#define FAST_LEAF "lf"
-#define HASH_LEAF "lh"
-#define INDEX_ROOT "ri"
-#define KEY_VALUE "vk"
-#define KEY_SECURITY "sk"
-#define BIG_DATA "db"
+
+
+
 
 Hive *read_hive(const char *filename) {
     FILE *fstream = fopen(filename, "rb");
@@ -106,8 +101,46 @@ void parse_cell(Hive *hive, HCell *cell, const char *parent_path) {
 
     } else if (is_cell_type(cell, KEY_VALUE)) {
 	KeyValue * key_val = (KeyValue *)(cell +1);
+	uint32_t data_size;
+	uint8_t *data;
+	//printf("KEY: %s		VALUENAME: %.*s\n",parent_path, key_val->name_length, key_val->name);
+	if (key_val->data_size != 0) {
+	    if (key_val->data_size >> 31 & 1) {
+		// clear MSB
+		data_size = key_val->data_size & 0x7FFFFFFF;
+		data = (uint8_t *)&key_val->data_offset;
+	    } else {
+		// make sure to remove HCell header
+		data = (uint8_t *)(hive->data + key_val->data_offset + HBINS_OFFSET + sizeof(uint32_t));
+		data_size = key_val->data_size;
 
-	printf("KEY: %s		VALUENAME: %.*s\n",parent_path, key_val->name_length, key_val->name);
+	    }
+	}
+
+	switch (key_val->data_type) {
+	    case REG_EXPAND_SZ:
+	    case REG_SZ: {
+		printf("\n\nKEY: %s		VALUENAME: %.*s\n", parent_path, key_val->name_length, key_val->name);
+		printf("STRING: %s (size: %d)\n", utf16le_decode((uint16_t *)data, data_size), data_size/2);
+		break;
+	    }
+	    case REG_DWORD: {
+		uint32_t val = *(uint32_t *)data;
+		printf("DWORD: %u\n", val);
+		break;
+	    }
+	    case REG_QWORD: {
+		uint64_t val = *(uint64_t *)data;
+		printf("QWORD: %lu\n", val);
+		break;
+	    }
+	    case REG_BINARY: {
+		printf("Binary (%u bytes)\n", data_size);
+		break;
+	    }
+	}
+
+
 
     } else if (is_cell_type(cell, KEY_SECURITY)) {
 	printf("keysecurity");
@@ -126,7 +159,7 @@ int parse_hive(Hive *hive) {
     }
     BaseBlock *base_header = (BaseBlock *)hive->data;
     printf("FileType: %.4s\n", base_header->signature);
-    char *name = utf16le_decode(base_header->file_name, 32);
+    char *name = utf16le_decode(base_header->file_name, 10);
     printf("FileName: %s\n", name);
     printf("HBINS size: %d\n", base_header->hbins_data_size);
 

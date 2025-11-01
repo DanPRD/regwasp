@@ -4,6 +4,29 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-char *utf16le_decode(uint16_t *buf, int count);
+#define HBINS_OFFSET 4096
+#define KEY_NODE "nk"
+#define INDEX_LEAF "li"
+#define FAST_LEAF "lf"
+#define HASH_LEAF "lh"
+#define INDEX_ROOT "ri"
+#define KEY_VALUE "vk"
+#define KEY_SECURITY "sk"
+#define BIG_DATA "db"
+
+#define REG_NONE 0x0
+#define REG_SZ 0x1
+#define REG_EXPAND_SZ 0x2
+#define REG_BINARY 0x3
+#define REG_DWORD 0x4
+#define REG_DWORD_BIG_ENDIAN 0x5
+#define REG_LINK 0x6
+#define REG_MULTI_SZ 0x7
+#define REG_RESOURCE_LIST 0x8
+#define REG_FULL_RESOURCE_DESCRIPTOR 0x9
+#define REG_RESOURCE_REQUIREMENTS_LIST 0xa
+#define REG_QWORD 0xb
+
+char *utf16le_decode(const uint16_t *src, int count);
 
 bool is_cell_type(HCell *cell, const char *test_signature);
