@@ -120,22 +120,25 @@ void parse_cell(Hive *hive, HCell *cell, const char *parent_path) {
 	switch (key_val->data_type) {
 	    case REG_EXPAND_SZ:
 	    case REG_SZ: {
-		printf("\n\nKEY: %s		VALUENAME: %.*s\n", parent_path, key_val->name_length, key_val->name);
-		printf("STRING: %s (size: %d)\n", utf16le_decode((uint16_t *)data, data_size), data_size/2);
+		//printf("\n\nKEY: %s		VALUENAME: %.*s\n", parent_path, key_val->name_length, key_val->name);
+		//printf("STRING: %s (size: %d)\n", utf16le_decode((uint16_t *)data, data_size), data_size/2);
+		if (is_notable_key(parent_path)) {
+		    printf("Found Notable Key,Value %s\\%.*s : %s\n", parent_path, key_val->name_length, key_val->name, utf16le_decode((uint16_t *)data, data_size));
+		}
 		break;
 	    }
 	    case REG_DWORD: {
 		uint32_t val = *(uint32_t *)data;
-		printf("DWORD: %u\n", val);
+		//printf("DWORD: %u\n", val);
 		break;
 	    }
 	    case REG_QWORD: {
 		uint64_t val = *(uint64_t *)data;
-		printf("QWORD: %lu\n", val);
+		//printf("QWORD: %lu\n", val);
 		break;
 	    }
 	    case REG_BINARY: {
-		printf("Binary (%u bytes)\n", data_size);
+		//printf("Binary (%u bytes)\n", data_size);
 		break;
 	    }
 	}

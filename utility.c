@@ -7,8 +7,6 @@
 #include <string.h>
 #include <wchar.h>
 
-
-
 char *utf16le_decode(const uint16_t *src, int count) {
     if (!src || count <= 0) return NULL;
 
@@ -39,4 +37,14 @@ char *utf16le_decode(const uint16_t *src, int count) {
 
 bool is_cell_type(HCell *cell, const char *test_signature) {
     return memcmp(cell->signature, test_signature, 2) == 0;
+}
+
+
+bool is_notable_key(const char *key_path) {
+    for (int i = 0; i < num_notable_keys; i++) {
+	if (strcmp(notable_keys[i].key, key_path) == 0) {
+	    return true;
+	}
+    }
+    return false;
 }

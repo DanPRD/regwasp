@@ -1,6 +1,7 @@
 #pragma once
 
 #include "regtypes.h"
+#include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -27,6 +28,19 @@
 #define REG_RESOURCE_REQUIREMENTS_LIST 0xa
 #define REG_QWORD 0xb
 
+
+typedef struct KeyVal {
+    const char *key;
+    const char **values;
+} KeyVal;
+
+extern const KeyVal notable_keys[];
+
+extern const size_t num_notable_keys;
+
 char *utf16le_decode(const uint16_t *src, int count);
 
+
 bool is_cell_type(HCell *cell, const char *test_signature);
+
+bool is_notable_key(const char *key_path);
