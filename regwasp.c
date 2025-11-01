@@ -159,7 +159,7 @@ int parse_hive(Hive *hive) {
     }
     BaseBlock *base_header = (BaseBlock *)hive->data;
     printf("FileType: %.4s\n", base_header->signature);
-    char *name = utf16le_decode(base_header->file_name, 10);
+    char *name = utf16le_decode(base_header->file_name, sizeof(base_header->file_name));
     printf("FileName: %s\n", name);
     printf("HBINS size: %d\n", base_header->hbins_data_size);
 
