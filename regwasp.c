@@ -10,6 +10,16 @@ typedef struct Hive {
     size_t size;
 } Hive;
 
+#define HBINS_OFFSET 4096
+#define KEY_NODE "nk"
+#define INDEX_LEAF "li"
+#define FAST_LEAF "lf"
+#define HASH_LEAF "lh"
+#define INDEX_ROOT "ri"
+#define KEY_VALUE "vk"
+#define KEY_SECURITY "sk"
+#define BIG_DATA "db"
+
 Hive *read_hive(const char *filename) {
     FILE *fstream = fopen(filename, "rb");
     
@@ -63,6 +73,41 @@ int parse_hive(Hive *hive) {
     printf("FileType: %.4s\n", base_header->signature);
     char *name = utf16le_decode(base_header->file_name, 32);
     printf("FileName: %s\n", name);
+    printf("HBINS size: %d\n", base_header->hbins_data_size);
+
+    uint32_t root_cell_offset = base_header->root_cell_offset + HBINS_OFFSET;
+    HCell *root_cell_header = (HCell *)(hive->data + root_cell_offset);
+    if(is_cell_type(root_cell_header, KEY_NODE)) {
+	KeyNode *root_cell = (KeyNode *)(root_cell_header + 1);
+	printf("Num values: %d\nNum subkeys: %d\n", root_cell->num_values, root_cell->num_subkeys);
+	
+	
+	HCell *subkey_cell = (HCell *)(hive->data + root_cell->subkey_list_offset + HBINS_OFFSET);
+	printf("subkey_cell Type: %s\n", subkey_cell->signature);
+	if (is_cell_type(subkey_cell, INDEX_LEAF)) {
+	
+	} else if (is_cell_type(subkey_cell, FAST_LEAF)) {
+
+	} else if (is_cell_type(subkey_cell, HASH_LEAF)) {
+	    HashLeaf *leaf = (HashLeaf *)(subkey_cell + 1);
+	    for (int i = 0; i < leaf->num_elements; i++) {
+		HashLeafElement *element = &leaf->elements[i];
+		HCell *child_cell = (HCell *)(hive->data + HBINS_OFFSET + element->key_node_offset);
+		//printf("%x\n", HBINS_OFFSET + element->key_node_offset  );
+		KeyNode *child_nk = (KeyNode *)(child_cell + 1);
+
+		printf("child name: %.*s  subkeys: %d\n", child_nk->name_length, child_nk->name, child_nk->num_subkeys);
+	    }
+
+	} else if (is_cell_type(subkey_cell, INDEX_ROOT)) {
+
+	}
+	    
+    }
+
+    
+
+
     free(name);
     return 1;
 }
