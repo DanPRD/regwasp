@@ -63,43 +63,56 @@ Hive *read_hive(const char *filename) {
     return hive;
 }
 
-void parse_cell(Hive *hive, HCell *cell) {
+void parse_cell(Hive *hive, HCell *cell, const char *parent_path) {
+
 
     if (is_cell_type(cell, INDEX_LEAF)) {
-	
+	printf("indexleaf");
     } else if (is_cell_type(cell, FAST_LEAF)) {
-
+	printf("fastleaf");
     } else if (is_cell_type(cell, HASH_LEAF)) {
 	HashLeaf *leaf = (HashLeaf *)(cell + 1);
 	for (int i = 0; i < leaf->num_elements; i++) {
 	    HCell *child_cell = (HCell *)(hive->data + leaf->elements[i].key_node_offset + HBINS_OFFSET);
-	    parse_cell(hive, child_cell);
+	    parse_cell(hive, child_cell, parent_path);
 	}
-
     } else if (is_cell_type(cell, INDEX_ROOT)) {
-
+	IndexRoot *root = (IndexRoot *)(cell + 1);
+	for (int i = 0; i < root->num_elements; i++) {
+	    HCell * list_cell = (HCell *)(hive->data + root->subkey_offsets[i] + HBINS_OFFSET);
+	    parse_cell(hive, list_cell, parent_path);
+	}
     } else if (is_cell_type(cell, KEY_NODE)) {
 	KeyNode *nk = (KeyNode *)(cell + 1);
-	printf("child name: %.*s  numsubkeys: %d  numvals: %d valsOffset: %d\n", nk->name_length, nk->name, nk->num_subkeys, nk->num_values, nk->values_list_offset);
+
+	char full_path[1024];
+	if (parent_path && *parent_path) {
+	    snprintf(full_path, sizeof(full_path), "%s\\%.*s",
+		     parent_path, nk->name_length, nk->name);
+	} else {
+	    snprintf(full_path, sizeof(full_path), "%.*s",
+		     nk->name_length, nk->name);
+	}
 	// skip HCell Header with sizeof(uint32_t), value list has no signature
 	uint32_t *values = (uint32_t *)(hive->data + nk->values_list_offset + HBINS_OFFSET + sizeof(uint32_t));
 	for (int i = 0; i < nk->num_values; i ++) {
 	    HCell * key_cell = (HCell *)(hive->data + values[i] + HBINS_OFFSET);
-	    parse_cell(hive, key_cell);
+	    parse_cell(hive, key_cell, full_path);
 	}
 	if (nk->num_subkeys > 0 && nk->subkey_list_offset != 0xffffffff) {
 	    HCell *subkeys = (HCell *)(hive->data + nk->subkey_list_offset + HBINS_OFFSET);
-	    parse_cell(hive, subkeys);
+	    parse_cell(hive, subkeys, full_path);
 	}
 
     } else if (is_cell_type(cell, KEY_VALUE)) {
 	KeyValue * key_val = (KeyValue *)(cell +1);
-	printf("---Key Value Name: %.*s\n",key_val->name_length, key_val->name);
+
+	printf("KEY: %s		VALUENAME: %.*s\n",parent_path, key_val->name_length, key_val->name);
 
     } else if (is_cell_type(cell, KEY_SECURITY)) {
-
+	printf("keysecurity");
     } else if (is_cell_type(cell, BIG_DATA)) {
-
+	printf("bigdata");
     }
 
 }
@@ -123,7 +136,7 @@ int parse_hive(Hive *hive) {
 	KeyNode *root_cell = (KeyNode *)(root_cell_header + 1);
 	printf("Num values: %d\nNum subkeys: %d\n", root_cell->num_values, root_cell->num_subkeys);	
 	HCell *subkey_cell = (HCell *)(hive->data + root_cell->subkey_list_offset + HBINS_OFFSET);
-	parse_cell(hive, subkey_cell);
+	parse_cell(hive, subkey_cell, "");
 	    
     }
 
