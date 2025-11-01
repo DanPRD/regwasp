@@ -63,6 +63,48 @@ Hive *read_hive(const char *filename) {
     return hive;
 }
 
+void parse_cell(Hive *hive, HCell *cell) {
+
+    if (is_cell_type(cell, INDEX_LEAF)) {
+	
+    } else if (is_cell_type(cell, FAST_LEAF)) {
+
+    } else if (is_cell_type(cell, HASH_LEAF)) {
+	HashLeaf *leaf = (HashLeaf *)(cell + 1);
+	for (int i = 0; i < leaf->num_elements; i++) {
+	    HCell *child_cell = (HCell *)(hive->data + leaf->elements[i].key_node_offset + HBINS_OFFSET);
+	    parse_cell(hive, child_cell);
+	}
+
+    } else if (is_cell_type(cell, INDEX_ROOT)) {
+
+    } else if (is_cell_type(cell, KEY_NODE)) {
+	KeyNode *nk = (KeyNode *)(cell + 1);
+	printf("child name: %.*s  numsubkeys: %d  numvals: %d valsOffset: %d\n", nk->name_length, nk->name, nk->num_subkeys, nk->num_values, nk->values_list_offset);
+	// skip HCell Header with sizeof(uint32_t), value list has no signature
+	uint32_t *values = (uint32_t *)(hive->data + nk->values_list_offset + HBINS_OFFSET + sizeof(uint32_t));
+	for (int i = 0; i < nk->num_values; i ++) {
+	    HCell * key_cell = (HCell *)(hive->data + values[i] + HBINS_OFFSET);
+	    parse_cell(hive, key_cell);
+	}
+	if (nk->num_subkeys > 0 && nk->subkey_list_offset != 0xffffffff) {
+	    HCell *subkeys = (HCell *)(hive->data + nk->subkey_list_offset + HBINS_OFFSET);
+	    parse_cell(hive, subkeys);
+	}
+
+    } else if (is_cell_type(cell, KEY_VALUE)) {
+	KeyValue * key_val = (KeyValue *)(cell +1);
+	printf("---Key Value Name: %.*s\n",key_val->name_length, key_val->name);
+
+    } else if (is_cell_type(cell, KEY_SECURITY)) {
+
+    } else if (is_cell_type(cell, BIG_DATA)) {
+
+    }
+
+}
+
+
 
 int parse_hive(Hive *hive) {
     if (hive->size < sizeof(BaseBlock)) {
@@ -79,29 +121,9 @@ int parse_hive(Hive *hive) {
     HCell *root_cell_header = (HCell *)(hive->data + root_cell_offset);
     if(is_cell_type(root_cell_header, KEY_NODE)) {
 	KeyNode *root_cell = (KeyNode *)(root_cell_header + 1);
-	printf("Num values: %d\nNum subkeys: %d\n", root_cell->num_values, root_cell->num_subkeys);
-	
-	
+	printf("Num values: %d\nNum subkeys: %d\n", root_cell->num_values, root_cell->num_subkeys);	
 	HCell *subkey_cell = (HCell *)(hive->data + root_cell->subkey_list_offset + HBINS_OFFSET);
-	printf("subkey_cell Type: %s\n", subkey_cell->signature);
-	if (is_cell_type(subkey_cell, INDEX_LEAF)) {
-	
-	} else if (is_cell_type(subkey_cell, FAST_LEAF)) {
-
-	} else if (is_cell_type(subkey_cell, HASH_LEAF)) {
-	    HashLeaf *leaf = (HashLeaf *)(subkey_cell + 1);
-	    for (int i = 0; i < leaf->num_elements; i++) {
-		HashLeafElement *element = &leaf->elements[i];
-		HCell *child_cell = (HCell *)(hive->data + HBINS_OFFSET + element->key_node_offset);
-		//printf("%x\n", HBINS_OFFSET + element->key_node_offset  );
-		KeyNode *child_nk = (KeyNode *)(child_cell + 1);
-
-		printf("child name: %.*s  subkeys: %d\n", child_nk->name_length, child_nk->name, child_nk->num_subkeys);
-	    }
-
-	} else if (is_cell_type(subkey_cell, INDEX_ROOT)) {
-
-	}
+	parse_cell(hive, subkey_cell);
 	    
     }
 
