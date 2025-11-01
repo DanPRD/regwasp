@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <wchar.h>
 
 char *utf16le_decode(const uint16_t *src, int count) {
@@ -47,4 +48,37 @@ bool is_notable_key(const char *key_path) {
 	}
     }
     return false;
+}
+
+
+
+bool is_notable_key_value(const char *key_path, const char *value_name, size_t name_len) {
+    for (int i = 0; i < num_notable_keys; i ++) {
+	if (strcmp(notable_keys[i].key, key_path) == 0) {
+	    for (int j = 0; notable_keys[i].values[j] != NULL; j++) {
+		if (strncmp(value_name, notable_keys[i].values[j], name_len) == 0 && strlen(notable_keys[i].values[j]) == name_len) {
+		    return true;
+		}
+	    }
+	}
+    }
+    return false;
+}
+
+
+char *filetime_to_utc(uint64_t filetime) {
+    time_t unix_time = (time_t)((filetime / WINDOWS_TICK) - SEC_TO_UNIX_EPOCH);
+
+    struct tm t;
+    gmtime_r(&unix_time, &t);
+
+    char *buf = malloc(32);
+    if (!buf) return NULL;
+
+    if (strftime(buf, 32, "%Y-%m-%d %H:%M:%S", &t) == 0) {
+        free(buf);
+        return NULL;
+    }
+
+    return buf;
 }

@@ -122,8 +122,51 @@ typedef struct BigData {
     uint32_t segment_list_offset;
 } BigData;
 
+typedef struct SAMFEntry {
+    uint32_t signature;
+    uint32_t flags;
+    uint64_t last_login_time;
+    uint64_t account_expires;
+    uint64_t last_pasw_change;
+    uint64_t unknown1;
+    uint64_t last_incorrect_password;
+    uint64_t unknown2;
+    uint64_t unknown3;
+    uint16_t unknown5;
+    uint8_t  num_logins;
+} SAMFEntry;
 
-
+typedef struct SAMVEntry {
+    uint32_t unknown0;
+    uint32_t account_type;
+    uint32_t unknown1;
+    uint32_t username_offset;
+    uint32_t username_length;
+    uint16_t unknown2;
+    uint32_t fullname_offset;
+    uint32_t fullname_length;
+    uint16_t unknown3;
+    uint32_t comment_offset;
+    uint32_t comment_length;
+    uint8_t  unknown4[40];
+    uint32_t driveletter_offset;
+    uint32_t driveletter_length;
+    uint32_t unknown5;
+    uint32_t logonscript_offset;
+    uint32_t logonscript_length;
+    uint32_t unknown6;
+    uint32_t profilepath_offset;
+    uint32_t profilepath_length;
+    uint32_t unknown7;
+    uint32_t workstations_offset;
+    uint32_t workstations_length;
+    uint8_t  unknown8[28];
+    uint32_t lmhash_offset;
+    uint32_t lmhash_length;
+    uint32_t unknown9;
+    uint32_t nthash_offset;
+    uint32_t nthash_length;
+} SAMVEntry;
 
 
 #pragma pack(pop)

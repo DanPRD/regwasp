@@ -12,9 +12,6 @@ typedef struct Hive {
 } Hive;
 
 
-
-
-
 Hive *read_hive(const char *filename) {
     FILE *fstream = fopen(filename, "rb");
     
@@ -58,13 +55,50 @@ Hive *read_hive(const char *filename) {
     return hive;
 }
 
+void parse_sam_user_data(Hive *hive, KeyNode *nk) {
+    char *username;
+    char *last_login;
+    char *last_incorrect_password;
+    char *last_password_change;
+    char *password_hint;
+    uint32_t *values = (uint32_t *)(hive->data + nk->values_list_offset + HBINS_OFFSET + sizeof(uint32_t));
+    for (int i = 0; i < nk->num_values; i ++) {
+	HCell * key_cell = (HCell *)(hive->data + values[i] + HBINS_OFFSET);
+	if (is_cell_type(key_cell, KEY_VALUE)) {
+	    KeyValue * key_val = (KeyValue *)(key_cell +1);
+	    uint8_t *data = (uint8_t *)(hive->data + key_val->data_offset + HBINS_OFFSET + sizeof(uint32_t));
+	    if (key_val->name_length == 1 && key_val->name[0] == 'F' && key_val->data_type == REG_BINARY) {
+		SAMFEntry *entry = (SAMFEntry *)data;
+		last_login = filetime_to_utc(entry->last_login_time);
+		last_incorrect_password = filetime_to_utc(entry->last_incorrect_password);
+		last_password_change = filetime_to_utc(entry->last_pasw_change);
+	    } else if (key_val->name_length == 1 && key_val->name[0] == 'V' && key_val->data_type == REG_BINARY) {
+		SAMVEntry *entry = (SAMVEntry *)data;
+		username = utf16le_decode((uint16_t *)(data + entry->username_offset +0xCC), entry->username_length/2);
+	    } else if (strncmp(key_val->name, "UserPasswordHint", key_val->name_length) == 0 && key_val->data_type == REG_BINARY) {
+		password_hint = utf16le_decode((uint16_t *)data, key_val->data_size/2);
+	    }
+	}
+    }
+
+    printf(" ┗┳━ %s\n", username ? username : "-");
+    printf("  ┗┳━ %-30s %s\n", "Last Login", last_login ? last_login : "-");
+    printf("   ┣━ %-30s %s\n", "Last Incorrect Password", last_incorrect_password ? last_incorrect_password: "-");
+    printf("   ┣━ %-30s %s\n", "Last Password Change",  last_password_change ? last_password_change : "-");
+    printf("   ┗━ %-30s %s\n", "Password Hint",  password_hint ? password_hint : "-");
+}
+
 void parse_cell(Hive *hive, HCell *cell, const char *parent_path) {
 
 
     if (is_cell_type(cell, INDEX_LEAF)) {
 	printf("indexleaf");
     } else if (is_cell_type(cell, FAST_LEAF)) {
-	printf("fastleaf");
+	FastLeaf *leaf = (FastLeaf *)(cell +1);
+	for (int i = 0; i < leaf->num_elements; i++) {
+	    HCell *child_cell = (HCell *)(hive->data + leaf->elements[i].key_node_offset + HBINS_OFFSET);
+	    parse_cell(hive, child_cell, parent_path);
+	}
     } else if (is_cell_type(cell, HASH_LEAF)) {
 	HashLeaf *leaf = (HashLeaf *)(cell + 1);
 	for (int i = 0; i < leaf->num_elements; i++) {
@@ -80,6 +114,7 @@ void parse_cell(Hive *hive, HCell *cell, const char *parent_path) {
     } else if (is_cell_type(cell, KEY_NODE)) {
 	KeyNode *nk = (KeyNode *)(cell + 1);
 
+
 	char full_path[1024];
 	if (parent_path && *parent_path) {
 	    snprintf(full_path, sizeof(full_path), "%s\\%.*s",
@@ -88,8 +123,21 @@ void parse_cell(Hive *hive, HCell *cell, const char *parent_path) {
 	    snprintf(full_path, sizeof(full_path), "%.*s",
 		     nk->name_length, nk->name);
 	}
+
+	// detect SAM user keys
+	if (strcmp(parent_path, "SAM\\Domains\\Account\\Users") == 0 && 
+	    nk->num_subkeys == 0 &&
+	    strncmp("Names", nk->name, nk->name_length) != 0
+	) {
+	    parse_sam_user_data(hive, nk);
+	}
+
+
 	// skip HCell Header with sizeof(uint32_t), value list has no signature
 	uint32_t *values = (uint32_t *)(hive->data + nk->values_list_offset + HBINS_OFFSET + sizeof(uint32_t));
+	if (is_notable_key(full_path) && nk->num_values > 0) {
+	    printf("┗┳ %s\n", full_path);
+	}
 	for (int i = 0; i < nk->num_values; i ++) {
 	    HCell * key_cell = (HCell *)(hive->data + values[i] + HBINS_OFFSET);
 	    parse_cell(hive, key_cell, full_path);
@@ -103,7 +151,6 @@ void parse_cell(Hive *hive, HCell *cell, const char *parent_path) {
 	KeyValue * key_val = (KeyValue *)(cell +1);
 	uint32_t data_size;
 	uint8_t *data;
-	//printf("KEY: %s		VALUENAME: %.*s\n",parent_path, key_val->name_length, key_val->name);
 	if (key_val->data_size != 0) {
 	    if (key_val->data_size >> 31 & 1) {
 		// clear MSB
@@ -120,10 +167,10 @@ void parse_cell(Hive *hive, HCell *cell, const char *parent_path) {
 	switch (key_val->data_type) {
 	    case REG_EXPAND_SZ:
 	    case REG_SZ: {
-		//printf("\n\nKEY: %s		VALUENAME: %.*s\n", parent_path, key_val->name_length, key_val->name);
-		//printf("STRING: %s (size: %d)\n", utf16le_decode((uint16_t *)data, data_size), data_size/2);
-		if (is_notable_key(parent_path)) {
-		    printf("Found Notable Key,Value %s\\%.*s : %s\n", parent_path, key_val->name_length, key_val->name, utf16le_decode((uint16_t *)data, data_size));
+		if (is_notable_key_value(parent_path, key_val->name, key_val->name_length)) {
+		    char *value_data = utf16le_decode((uint16_t *)data, data_size);
+		    printf(" ┣━ %-24.*s  %s\n", key_val->name_length, key_val->name, value_data);
+		    free(value_data);
 		}
 		break;
 	    }
@@ -161,25 +208,18 @@ int parse_hive(Hive *hive) {
 	return 0;
     }
     BaseBlock *base_header = (BaseBlock *)hive->data;
-    printf("FileType: %.4s\n", base_header->signature);
     char *name = utf16le_decode(base_header->file_name, sizeof(base_header->file_name));
     printf("FileName: %s\n", name);
-    printf("HBINS size: %d\n", base_header->hbins_data_size);
-
+    free(name);
     uint32_t root_cell_offset = base_header->root_cell_offset + HBINS_OFFSET;
     HCell *root_cell_header = (HCell *)(hive->data + root_cell_offset);
+
     if(is_cell_type(root_cell_header, KEY_NODE)) {
 	KeyNode *root_cell = (KeyNode *)(root_cell_header + 1);
-	printf("Num values: %d\nNum subkeys: %d\n", root_cell->num_values, root_cell->num_subkeys);	
 	HCell *subkey_cell = (HCell *)(hive->data + root_cell->subkey_list_offset + HBINS_OFFSET);
 	parse_cell(hive, subkey_cell, "");
-	    
     }
 
-    
-
-
-    free(name);
     return 1;
 }
 
@@ -187,8 +227,8 @@ int main(int argc, char * argv[]) {
     if (argc != 2) {
 	printf("Usage: %s <file>", argv[0]);
     }
-    
-    
+
+
     Hive *hive = read_hive(argv[1]);
     if (hive == NULL) {
 	return EXIT_FAILURE;

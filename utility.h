@@ -28,6 +28,8 @@
 #define REG_RESOURCE_REQUIREMENTS_LIST 0xa
 #define REG_QWORD 0xb
 
+#define WINDOWS_TICK 10000000ULL
+#define SEC_TO_UNIX_EPOCH 11644473600ULL
 
 typedef struct KeyVal {
     const char *key;
@@ -44,3 +46,7 @@ char *utf16le_decode(const uint16_t *src, int count);
 bool is_cell_type(HCell *cell, const char *test_signature);
 
 bool is_notable_key(const char *key_path);
+
+bool is_notable_key_value(const char *key_path, const char *value_name, size_t name_len);
+
+char *filetime_to_utc(uint64_t filetime);
