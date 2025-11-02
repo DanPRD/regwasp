@@ -137,7 +137,7 @@ void parse_cell(Hive *hive, HCell *cell, const char *parent_path) {
 	// skip HCell Header with sizeof(uint32_t), value list has no signature
 	uint32_t *values = (uint32_t *)(hive->data + nk->values_list_offset + HBINS_OFFSET + sizeof(uint32_t));
 	if (is_notable_key(full_path) && nk->num_values > 0) {
-	    printf("┗┳ %s\n", full_path);
+	    printf("\n┣┳ %s\n", full_path);
 	}
 	for (int i = 0; i < nk->num_values; i ++) {
 	    HCell * key_cell = (HCell *)(hive->data + values[i] + HBINS_OFFSET);
@@ -164,7 +164,6 @@ void parse_cell(Hive *hive, HCell *cell, const char *parent_path) {
 
 	    }
 	}
-
 	const NotableValue *value = find_notable_value(parent_path, key_val->name, key_val->name_length);
 	if (value) {
 	    switch (value->display_type) {
@@ -182,16 +181,32 @@ void parse_cell(Hive *hive, HCell *cell, const char *parent_path) {
 		    free(timestamp);
 		    break;
 		}
+		case WINDOWS_SYSTEMTIME: {
+		    if (key_val->data_size != 16) return;
+		    char *timestamp = systemtime_to_utc(data);
+		    printf(" ┣━ %-24.*s  %s\n", key_val->name_length, key_val->name, timestamp);
+		    free(timestamp);
+		    break;
+		}
 		case UTF16LE: {
 		    char *value_data = utf16le_decode((uint16_t *)data, data_size);
 		    printf(" ┣━ %-24.*s  %s\n", key_val->name_length, key_val->name, value_data);
 		    free(value_data);
 		    break;
 		}
+		case NUMBER: {
+		    switch (key_val->data_type) {
+			case REG_DWORD: {
+			    printf(" ┣━ %-24.*s  %d\n", key_val->name_length, key_val->name, *(uint32_t *)data);
+			    break;
+			}
+			case REG_QWORD: {
+			    printf(" ┣━ %-24.*s  %lu\n", key_val->name_length, key_val->name, *(uint64_t *)data);
+			}
+		    }
+		}
 	    }
 	}
-
-
 
     } else if (is_cell_type(cell, KEY_SECURITY)) {
 	printf("keysecurity");
@@ -210,7 +225,7 @@ int parse_hive(Hive *hive) {
     }
     BaseBlock *base_header = (BaseBlock *)hive->data;
     char *name = utf16le_decode(base_header->file_name, sizeof(base_header->file_name));
-    printf("┏ %s\n", name);
+    printf("Hive: %s\n", name);
     free(name);
     uint32_t root_cell_offset = base_header->root_cell_offset + HBINS_OFFSET;
     HCell *root_cell_header = (HCell *)(hive->data + root_cell_offset);

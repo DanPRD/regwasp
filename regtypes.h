@@ -169,4 +169,16 @@ typedef struct SAMVEntry {
 } SAMVEntry;
 
 
+typedef struct SystemTime {
+    uint16_t year;
+    uint16_t month;
+    uint16_t day_of_week;
+    uint16_t day;
+    uint16_t hour;
+    uint16_t minute;
+    uint16_t second;
+    uint16_t milliseconds;
+} SystemTime;
+
+
 #pragma pack(pop)

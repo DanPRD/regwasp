@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -43,7 +44,7 @@ bool is_cell_type(HCell *cell, const char *test_signature) {
 
 bool is_notable_key(const char *key_path) {
     for (int i = 0; i < num_notable_keys; i++) {
-	if (strcmp(notable_keys[i].key, key_path) == 0) {
+	if (pattern_includes_key(notable_keys[i].key, key_path)) {
 	    return true;
 	}
     }
@@ -54,7 +55,7 @@ bool is_notable_key(const char *key_path) {
 
 const NotableValue *find_notable_value(const char *key_path, const char *value_name, size_t name_len) {
     for (int i = 0; i < num_notable_keys; i ++) {
-	if (strcmp(notable_keys[i].key, key_path) == 0) {
+	if (pattern_includes_key(notable_keys[i].key, key_path)) {
 	    for (int j = 0; j < notable_keys[i].num_values; j++) {
 		if (strncmp(value_name, notable_keys[i].values[j].value_name, name_len) == 0 && strlen(notable_keys[i].values[j].value_name) == name_len) {
 		    return &notable_keys[i].values[j];
@@ -63,6 +64,30 @@ const NotableValue *find_notable_value(const char *key_path, const char *value_n
 	}
     }
     return NULL;
+}
+
+
+
+bool pattern_includes_key(const char *pattern, const char *key) {
+    size_t pattern_len = strlen(pattern);
+    if (pattern_len > 1 && pattern[pattern_len - 2] == '\\' && pattern[pattern_len - 1] == '*') {
+        size_t prefix_len = pattern_len - 2;
+
+        if (strncmp(pattern, key, prefix_len) == 0) {
+
+            const char *rhs = key + prefix_len;
+            if (rhs[0] != '\\') {
+                return false;
+            }
+            rhs++;
+            if (strchr(rhs, '\\') == NULL && rhs[0] != '\0') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    return strcmp(pattern, key) == 0;
 }
 
 
@@ -96,5 +121,18 @@ char *unix_to_utc(uint64_t unixtime) {
         return NULL;
     }
 
+    return buf;
+}
+
+
+char *systemtime_to_utc(uint8_t *systemtime) {
+    SystemTime *st = (SystemTime *)systemtime;
+    char *buf = malloc(32);
+    int n = snprintf(buf, 32, "%04u-%02u-%02u %02u:%02u:%02u", 
+       st->year, st->month, st->day, st->hour, st->minute, st->second);
+    if (n < 0 || n > 32) {
+	free(buf);
+	return NULL;
+    }
     return buf;
 }

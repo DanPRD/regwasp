@@ -37,6 +37,8 @@ enum ValueDisplayType {
     WINDOWS_FILETIME,
     UNIX_TIME,
     UTF16LE,
+    NUMBER,
+    WINDOWS_SYSTEMTIME
 };
 
 typedef struct NotableValue {
@@ -63,6 +65,10 @@ bool is_notable_key(const char *key_path);
 
 const NotableValue *find_notable_value(const char *key_path, const char *value_name, size_t name_len);
 
+bool pattern_includes_key(const char *pattern, const char *key);
+
 char *filetime_to_utc(uint64_t filetime);
+
+char *systemtime_to_utc(uint8_t *systemtime);
 
 char *unix_to_utc(uint64_t unixtime);
