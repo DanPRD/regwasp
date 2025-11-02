@@ -52,17 +52,17 @@ bool is_notable_key(const char *key_path) {
 
 
 
-bool is_notable_key_value(const char *key_path, const char *value_name, size_t name_len) {
+const NotableValue *find_notable_value(const char *key_path, const char *value_name, size_t name_len) {
     for (int i = 0; i < num_notable_keys; i ++) {
 	if (strcmp(notable_keys[i].key, key_path) == 0) {
-	    for (int j = 0; notable_keys[i].values[j] != NULL; j++) {
-		if (strncmp(value_name, notable_keys[i].values[j], name_len) == 0 && strlen(notable_keys[i].values[j]) == name_len) {
-		    return true;
+	    for (int j = 0; j < notable_keys[i].num_values; j++) {
+		if (strncmp(value_name, notable_keys[i].values[j].value_name, name_len) == 0 && strlen(notable_keys[i].values[j].value_name) == name_len) {
+		    return &notable_keys[i].values[j];
 		}
 	    }
 	}
     }
-    return false;
+    return NULL;
 }
 
 
@@ -71,6 +71,22 @@ char *filetime_to_utc(uint64_t filetime) {
 
     struct tm t;
     gmtime_r(&unix_time, &t);
+
+    char *buf = malloc(32);
+    if (!buf) return NULL;
+
+    if (strftime(buf, 32, "%Y-%m-%d %H:%M:%S", &t) == 0) {
+        free(buf);
+        return NULL;
+    }
+
+    return buf;
+}
+
+char *unix_to_utc(uint64_t unixtime) {
+    time_t timestamp = (time_t)unixtime;
+    struct tm t;
+    gmtime_r(&timestamp, &t);
 
     char *buf = malloc(32);
     if (!buf) return NULL;

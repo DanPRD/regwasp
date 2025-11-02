@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
 #include <wchar.h>
 #include "regtypes.h"
 #include "utility.h"
@@ -164,29 +165,29 @@ void parse_cell(Hive *hive, HCell *cell, const char *parent_path) {
 	    }
 	}
 
-	switch (key_val->data_type) {
-	    case REG_EXPAND_SZ:
-	    case REG_SZ: {
-		if (is_notable_key_value(parent_path, key_val->name, key_val->name_length)) {
+	const NotableValue *value = find_notable_value(parent_path, key_val->name, key_val->name_length);
+	if (value) {
+	    switch (value->display_type) {
+		case WINDOWS_FILETIME: {
+		    if (key_val->data_size != 8) return;
+		    char *timestamp = filetime_to_utc(*(uint64_t *)data);
+		    printf(" ┣━ %-24.*s  %s\n", key_val->name_length, key_val->name, timestamp);
+		    free(timestamp);
+		    break;
+		}
+		case UNIX_TIME: {
+		    if (key_val->data_type != REG_DWORD) return;
+		    char *timestamp = unix_to_utc(*(uint32_t *)data);
+		    printf(" ┣━ %-24.*s  %s\n", key_val->name_length, key_val->name, timestamp);
+		    free(timestamp);
+		    break;
+		}
+		case UTF16LE: {
 		    char *value_data = utf16le_decode((uint16_t *)data, data_size);
 		    printf(" ┣━ %-24.*s  %s\n", key_val->name_length, key_val->name, value_data);
 		    free(value_data);
+		    break;
 		}
-		break;
-	    }
-	    case REG_DWORD: {
-		uint32_t val = *(uint32_t *)data;
-		//printf("DWORD: %u\n", val);
-		break;
-	    }
-	    case REG_QWORD: {
-		uint64_t val = *(uint64_t *)data;
-		//printf("QWORD: %lu\n", val);
-		break;
-	    }
-	    case REG_BINARY: {
-		//printf("Binary (%u bytes)\n", data_size);
-		break;
 	    }
 	}
 
@@ -209,7 +210,7 @@ int parse_hive(Hive *hive) {
     }
     BaseBlock *base_header = (BaseBlock *)hive->data;
     char *name = utf16le_decode(base_header->file_name, sizeof(base_header->file_name));
-    printf("FileName: %s\n", name);
+    printf("┏ %s\n", name);
     free(name);
     uint32_t root_cell_offset = base_header->root_cell_offset + HBINS_OFFSET;
     HCell *root_cell_header = (HCell *)(hive->data + root_cell_offset);
@@ -227,7 +228,6 @@ int main(int argc, char * argv[]) {
     if (argc != 2) {
 	printf("Usage: %s <file>", argv[0]);
     }
-
 
     Hive *hive = read_hive(argv[1]);
     if (hive == NULL) {

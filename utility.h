@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <time.h>
 
 #define HBINS_OFFSET 4096
 #define KEY_NODE "nk"
@@ -31,22 +32,37 @@
 #define WINDOWS_TICK 10000000ULL
 #define SEC_TO_UNIX_EPOCH 11644473600ULL
 
-typedef struct KeyVal {
-    const char *key;
-    const char **values;
-} KeyVal;
 
-extern const KeyVal notable_keys[];
+enum ValueDisplayType {
+    WINDOWS_FILETIME,
+    UNIX_TIME,
+    UTF16LE,
+};
+
+typedef struct NotableValue {
+    const char *value_name;
+    const enum ValueDisplayType display_type;
+} NotableValue;
+
+typedef struct NotableKey {
+    const char *key;
+    const NotableValue *values;
+    const size_t num_values;
+} NotableKey;
+
+extern const NotableKey notable_keys[];
 
 extern const size_t num_notable_keys;
 
-char *utf16le_decode(const uint16_t *src, int count);
 
+char *utf16le_decode(const uint16_t *src, int count);
 
 bool is_cell_type(HCell *cell, const char *test_signature);
 
 bool is_notable_key(const char *key_path);
 
-bool is_notable_key_value(const char *key_path, const char *value_name, size_t name_len);
+const NotableValue *find_notable_value(const char *key_path, const char *value_name, size_t name_len);
 
 char *filetime_to_utc(uint64_t filetime);
+
+char *unix_to_utc(uint64_t unixtime);

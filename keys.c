@@ -2,14 +2,38 @@
 #include <stddef.h>
 #include <wchar.h>
 
-const char *os_info[] = {"ProductName", "InstallDate", "RegisteredOwner", "EditionID", NULL};
-const char *computer_name[] = {"ComputerName", NULL};
+#define NOTABLE_KEY(key_name, ...) \
+    { \
+        key_name, \
+        (const NotableValue[]){__VA_ARGS__}, \
+        sizeof((const NotableValue[]){__VA_ARGS__}) / sizeof(NotableValue) \
+    }
 
-const KeyVal notable_keys[] = {
-    {"Microsoft\\Windows NT\\CurrentVersion", os_info},
-    {"ControlSet001\\Control\\ComputerName\\ComputerName", computer_name},
-    {"ControlSet002\\Control\\ComputerName\\ComputerName", computer_name},
-    {"SAM\\Domains\\Account\\Users"}
+const NotableKey notable_keys[] = {
+    NOTABLE_KEY(
+        "ControlSet001\\Control\\Windows",
+        {"ShutdownTime", WINDOWS_FILETIME}
+    ),
+    NOTABLE_KEY(
+        "Microsoft\\Windows NT\\CurrentVersion",
+        {"ProductName", UTF16LE},
+        {"InstallDate", UNIX_TIME},
+        {"RegisteredOwner", UTF16LE},
+        {"EditionID", UTF16LE}
+    ),
+    NOTABLE_KEY(
+	"ControlSet001\\Control\\ComputerName\\ComputerName",
+	{"ComputerName", UTF16LE}
+    ),
+    NOTABLE_KEY(
+	"ControlSet001\\Control\\ComputerName\\ActiveComputerName",
+	{"ComputerName", UTF16LE}
+    ),
+    {
+	"SAM\\Domains\\Account\\Users",
+	NULL,
+	0
+    }
 };
 
 
