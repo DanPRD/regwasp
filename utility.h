@@ -38,7 +38,8 @@ enum ValueDisplayType {
     UNIX_TIME,
     UTF16LE,
     NUMBER,
-    WINDOWS_SYSTEMTIME
+    WINDOWS_SYSTEMTIME,
+    HEX
 };
 
 typedef struct NotableValue {

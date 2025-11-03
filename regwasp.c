@@ -204,6 +204,15 @@ void parse_cell(Hive *hive, HCell *cell, const char *parent_path) {
 			    printf(" ┣━ %-24.*s  %lu\n", key_val->name_length, key_val->name, *(uint64_t *)data);
 			}
 		    }
+		    break;
+		}
+		case HEX: {
+		    printf(" ┣━ %-24.*s  ", key_val->name_length, key_val->name);
+		    for (int i = 0; i < data_size; i++) {
+			printf("%02x ", data[i]);
+		    }
+		    printf("\n");
+		    break;
 		}
 	    }
 	}
